@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Web Photobooth</title>
+  <style>
+    :root {
+      --bg: #121214;
+      --card: #1e1e24;
+      --accent: #ff4d6d;
+      --text: #f4f4f6;
+      --muted: #9ca3af;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem;
+      gap: 1.5rem;
+    }
+
+    h1 { font-size: 1.75rem; letter-spacing: -0.02em; }
+
+    .workspace {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2rem;
+      justify-content: center;
+      width: 100%;
+      max-width: 1050px;
+    }
+
+    .camera-box {
+      background: var(--card);
+      padding: 1.25rem;
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1rem;
+      flex: 1 1 520px;
+    }
+
+    .video-wrapper {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #000;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1); /* Mirror effect */
+    }
+
+    #countdown {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 5rem;
+      font-weight: 800;
+      color: #fff;
+      text-shadow: 0 4px 20px rgba(0,0,0,0.6);
+      pointer-events: none;
+    }
+
+    #flash {
+      position: absolute;
+      inset: 0;
+      background: #fff;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease-out;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      justify-content: center;
+      width: 100%;
+    }
+
+    select, button {
+      padding: 0.65rem 1.1rem;
+      border-radius: 8px;
+      border: none;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    select { background: #2b2b34; color: var(--text); }
+
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { filter: brightness(1.1); }
+    .btn-secondary { background: #2b2b34; color: var(--text); }
+    .btn-secondary:hover { background: #363642; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .output-box {
+      background: var(--card);
+      padding: 1.25rem;
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1rem;
+      flex: 0 1 320px;
+    }
+
+    canvas {
+      max-width: 100%;
+      height: auto;
+      border-radius: 8px;
+      background: #141418;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    }
+
+    .hint { color: var(--muted); font-size: 0.85rem; text-align: center; }
+  </style>
+</head>
+<body>
+  <h1>Web Photobooth</h1>
+
+  <div class="workspace">
+    <!-- Left: Live Camera & Controls -->
+    <div class="camera-box">
+      <div class="video-wrapper">
+        <video id="video" autoplay playsinline></video>
+        <div id="countdown"></div>
+        <div id="flash"></div>
+      </div>
+
+      <div class="controls">
+        <select id="filterSelect" aria-label="Camera Filter">
+          <option value="none">Normal</option>
+          <option value="grayscale(100%) contrast(115%)">B&W Classic</option>
+          <option value="sepia(80%) contrast(105%)">Vintage Sepia</option>
+          <option value="contrast(125%) saturate(135%)">Vibrant Pop</option>
+          <option value="hue-rotate(180deg) saturate(140%)">Cyber Invert</option>
+        </select>
+
+        <button id="singleBtn" class="btn-secondary">Single Shot</button>
+        <button id="stripBtn" class="btn-primary">3-Photo Strip</button>
+      </div>
+      <p class="hint" id="status">Allow camera access to start.</p>
+    </div>
+
+    <!-- Right: Photo Strip Preview & Download -->
+    <div class="output-box">
+      <canvas id="canvas" width="400" height="300"></canvas>
+      <div class="controls">
+        <button id="downloadBtn" class="btn-primary" disabled>Download PNG</button>
+        <button id="clearBtn" class="btn-secondary" disabled>Clear</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const filterSelect = document.getElementById('filterSelect');
+    const singleBtn = document.getElementById('singleBtn');
+    const stripBtn = document.getElementById('stripBtn');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const countdownEl = document.getElementById('countdown');
+    const flashEl = document.getElementById('flash');
+    const statusEl = document.getElementById('status');
+
+    // 1. Initialize Webcam
+    async function initCamera() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 1280 }, height: { ideal: 960 }, facingMode: 'user' },
+          audio: false
+        });
+        video.srcObject = stream;
+        statusEl.textContent = 'Camera ready! Pick a filter and snap a photo.';
+      } catch (err) {
+        statusEl.textContent = 'Camera error: ' + err.message;
+        singleBtn.disabled = true;
+        stripBtn.disabled = true;
+      }
+    }
+
+    // 2. Live Filter Preview
+    filterSelect.addEventListener('change', () => {
+      video.style.filter = filterSelect.value;
+    });
+
+    // 3. Helper: Countdown & Flash
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    async function runCountdown(seconds = 3) {
+      for (let i = seconds; i > 0; i--) {
+        countdownEl.textContent = i;
+        await sleep(900);
+      }
+      countdownEl.textContent = '';
+      flashEl.style.opacity = '0.9';
+      setTimeout(() => (flashEl.style.opacity = '0'), 150);
+    }
+
+    // 4. Draw Mirrored + Filtered Frame to Offscreen Canvas
+    function grabFrame(width, height) {
+      const off = document.createElement('canvas');
+      off.width = width;
+      off.height = height;
+      const oCtx = off.getContext('2d');
+
+      oCtx.filter = filterSelect.value;
+      oCtx.translate(width, 0);
+      oCtx.scale(-1, 1); // Match mirrored preview
+      oCtx.drawImage(video, 0, 0, width, height);
+      return off;
+    }
+
+    function setControlsDisabled(disabled) {
+      singleBtn.disabled = disabled;
+      stripBtn.disabled = disabled;
+      filterSelect.disabled = disabled;
+    }
+
+    // 5. Capture Single Photo
+    singleBtn.addEventListener('click', async () => {
+      setControlsDisabled(true);
+      await runCountdown(3);
+
+      const w = 640, h = 480, pad = 24;
+      canvas.width = w + pad * 2;
+      canvas.height = h + pad * 2 + 40;
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const frame = grabFrame(w, h);
+      ctx.drawImage(frame, pad, pad);
+
+      // Footer caption
+      ctx.fillStyle = '#222';
+      ctx.font = '600 16px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(new Date().toLocaleDateString(), canvas.width / 2, canvas.height - 16);
+
+      downloadBtn.disabled = false;
+      clearBtn.disabled = false;
+      setControlsDisabled(false);
+    });
+
+    // 6. Capture 3-Photo Strip
+    stripBtn.addEventListener('click', async () => {
+      setControlsDisabled(true);
+      const count = 3;
+      const w = 480, h = 360, pad = 20, gap = 16;
+
+      canvas.width = w + pad * 2;
+      canvas.height = pad * 2 + count * h + (count - 1) * gap + 48;
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      for (let i = 0; i < count; i++) {
+        statusEl.textContent = `Taking photo ${i + 1} of ${count}...`;
+        await runCountdown(3);
+        const frame = grabFrame(w, h);
+        const y = pad + i * (h + gap);
+        ctx.drawImage(frame, pad, y);
+      }
+
+      ctx.fillStyle = '#222';
+      ctx.font = '700 18px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('PHOTOBOOTH • ' + new Date().toLocaleDateString(), canvas.width / 2, canvas.height - 20);
+
+      statusEl.textContent = 'Strip complete! Download or take another.';
+      downloadBtn.disabled = false;
+      clearBtn.disabled = false;
+      setControlsDisabled(false);
+    });
+
+    // 7. Download & Clear
+    downloadBtn.addEventListener('click', () => {
+      const link = document.createElement('a');
+      link.download = `photobooth-${Date.now()}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    });
+
+    clearBtn.addEventListener('click', () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      downloadBtn.disabled = true;
+      clearBtn.disabled = true;
+    });
+
+    initCamera();
+  </script>
+</body>
+</html>
