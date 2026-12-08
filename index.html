@@ -284,6 +284,42 @@
       font-size: 0.85rem;
       text-align: center;
     }
+
+    .qr-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 1rem;
+    }
+
+    .qr-backdrop.open {
+      display: flex;
+    }
+
+    .qr-card {
+      background: var(--panel, #181a22);
+      border: 1px solid var(--border, #2e3242);
+      border-radius: 16px;
+      padding: 1.5rem;
+      max-width: 320px;
+      width: 100%;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+
+    .qr-card canvas {
+      margin: 0 auto;
+      background: #ffffff;
+      padding: 10px;
+      border-radius: 10px;
+      cursor: default;
+    }
   </style>
 </head>
 <body>
@@ -364,6 +400,8 @@
         <button id="captureBtn" class="btn-primary">Start Capture</button>
         <button id="mirrorBtn" class="btn-secondary" title="Flip horizontal mirror">Mirror: ON</button>
         <button id="dateBtn" class="btn-secondary" title="Toggle date stamp">Date: ON</button>
+        <button type="button" id="qrModalBtn" class="btn-secondary">Phone QR</button>
+        <button type="button" id="qrStampBtn" class="btn-secondary">QR Stamp: OFF</button>
       </div>
 
       <p class="status" id="status">Requesting camera access...</p>
@@ -397,6 +435,16 @@
     </section>
   </main>
 
+  <div id="qrBackdrop" class="qr-backdrop" aria-hidden="true">
+    <div class="qr-card">
+      <h3>Open on Your Phone</h3>
+      <p class="status">Scan to launch the photobooth</p>
+      <canvas id="qrPopupCanvas"></canvas>
+      <button type="button" id="closeQrBtn" class="btn-secondary">Close</button>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
   <script>
     const video = document.getElementById('video');
     const canvas = document.getElementById('canvas');
@@ -416,9 +464,19 @@
     const clearBtn = document.getElementById('clearBtn');
     const undoStickerBtn = document.getElementById('undoStickerBtn');
 
+    const qrModalBtn = document.getElementById('qrModalBtn');
+    const qrStampBtn = document.getElementById('qrStampBtn');
+    const qrBackdrop = document.getElementById('qrBackdrop');
+    const closeQrBtn = document.getElementById('closeQrBtn');
+    const qrPopupCanvas = document.getElementById('qrPopupCanvas');
+
     const countdownEl = document.getElementById('countdown');
     const flashEl = document.getElementById('flash');
     const statusEl = document.getElementById('status');
+
+    const boothUrl = window.location.href.startsWith('http')
+      ? window.location.href
+      : 'https://henghelp4-ux.github.io/Photobooth/';
 
     let currentStream = null;
     let isMirrored = true;
@@ -429,8 +487,9 @@
     let activeLayout = 'strip3';
     let selectedSticker = '';
     let placedStickers = [];
+    let stampQrOnPhoto = false;
+    let qrStampCanvas = null;
 
-    // Synthesized camera shutter click (no external audio file needed)
     function playShutterSound() {
       try {
         const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -484,6 +543,52 @@
         captureBtn.disabled = true;
       }
     }
+
+    async function buildQrCanvas(size = 110) {
+      if (!window.QRCode) return null;
+      const c = document.createElement('canvas');
+      await QRCode.toCanvas(c, boothUrl, {
+        width: size,
+        margin: 1,
+        color: { dark: '#111318', light: '#ffffff' }
+      });
+      return c;
+    }
+
+    qrModalBtn.addEventListener('click', async () => {
+      if (!window.QRCode) {
+        statusEl.textContent = 'QR library could not load offline.';
+        return;
+      }
+      await QRCode.toCanvas(qrPopupCanvas, boothUrl, {
+        width: 200,
+        margin: 2,
+        color: { dark: '#111318', light: '#ffffff' }
+      });
+      qrBackdrop.classList.add('open');
+      qrBackdrop.setAttribute('aria-hidden', 'false');
+    });
+
+    function closeQrModal() {
+      qrBackdrop.classList.remove('open');
+      qrBackdrop.setAttribute('aria-hidden', 'true');
+    }
+
+    closeQrBtn.addEventListener('click', closeQrModal);
+    qrBackdrop.addEventListener('click', (e) => {
+      if (e.target === qrBackdrop) closeQrModal();
+    });
+
+    qrStampBtn.addEventListener('click', async () => {
+      stampQrOnPhoto = !stampQrOnPhoto;
+      qrStampBtn.textContent = `QR Stamp: ${stampQrOnPhoto ? 'ON' : 'OFF'}`;
+      if (stampQrOnPhoto && !qrStampCanvas) {
+        qrStampCanvas = await buildQrCanvas(96);
+      }
+      if (capturedFrames.length) {
+        renderComposition();
+      }
+    });
 
     cameraSelect.addEventListener('change', () => startCamera(cameraSelect.value));
 
@@ -568,7 +673,6 @@
       off.height = h;
       const oCtx = off.getContext('2d');
 
-      // Crop video cleanly to 4:3 aspect ratio so mobile portrait cameras don't stretch
       const vw = video.videoWidth || w;
       const vh = video.videoHeight || h;
       const targetRatio = w / h;
@@ -628,7 +732,6 @@
         });
       }
 
-      // Draw caption & optional date
       const title = captionInput.value.trim() || 'PHOTOBOOTH';
       const dateStr = new Date().toLocaleDateString(undefined, {
         year: 'numeric', month: 'short', day: 'numeric'
@@ -646,7 +749,6 @@
         ctx.globalAlpha = 1;
       }
 
-      // Draw placed stickers
       ctx.font = '46px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -654,6 +756,15 @@
         ctx.fillText(s.emoji, s.x, s.y);
       });
       ctx.textBaseline = 'alphabetic';
+
+      if (stampQrOnPhoto && qrStampCanvas) {
+        const qrSize = Math.round(Math.min(canvas.width, canvas.height) * 0.16);
+        const qx = canvas.width - qrSize - 16;
+        const qy = canvas.height - qrSize - 16;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(qx - 4, qy - 4, qrSize + 8, qrSize + 8);
+        ctx.drawImage(qrStampCanvas, qx, qy, qrSize, qrSize);
+      }
     }
 
     function drawPlaceholder() {
