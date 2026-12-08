@@ -3,65 +3,124 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Web Photobooth</title>
+  <title>Studio Photobooth</title>
   <style>
     :root {
-      --bg: #121214;
-      --card: #1e1e24;
+      --bg: #0f1015;
+      --panel: #181a22;
+      --panel-2: #232632;
+      --border: #2e3242;
       --accent: #ff4d6d;
-      --text: #f4f4f6;
-      --muted: #9ca3af;
+      --accent-hover: #ff6480;
+      --text: #f4f5f8;
+      --muted: #9aa0b2;
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
 
     body {
-      background: var(--bg);
+      background: radial-gradient(circle at top, #191c28 0%, var(--bg) 60%);
       color: var(--text);
       min-height: 100vh;
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 2rem 1rem;
-      gap: 1.5rem;
+      padding: 1.5rem 1rem 3rem;
+      gap: 1.25rem;
     }
 
-    h1 { font-size: 1.75rem; letter-spacing: -0.02em; }
-
-    .workspace {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 2rem;
-      justify-content: center;
-      width: 100%;
-      max-width: 1050px;
-    }
-
-    .camera-box {
-      background: var(--card);
-      padding: 1.25rem;
-      border-radius: 16px;
+    header {
+      text-align: center;
       display: flex;
       flex-direction: column;
-      align-items: center;
+      gap: 0.3rem;
+    }
+
+    header h1 {
+      font-size: 1.85rem;
+      letter-spacing: -0.02em;
+      font-weight: 800;
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(300px, 1.35fr) minmax(290px, 0.9fr);
+      gap: 1.5rem;
+      width: 100%;
+      max-width: 1120px;
+      align-items: start;
+    }
+
+    @media (max-width: 860px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
       gap: 1rem;
-      flex: 1 1 520px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
     }
 
     .video-wrapper {
       position: relative;
       width: 100%;
       aspect-ratio: 4 / 3;
-      background: #000;
+      background: #07080b;
       border-radius: 12px;
       overflow: hidden;
+      border: 1px solid var(--border);
     }
 
     video {
       width: 100%;
       height: 100%;
       object-fit: cover;
-      transform: scaleX(-1); /* Mirror effect */
+      transition: filter 0.2s ease;
+    }
+
+    video.mirrored {
+      transform: scaleX(-1);
+    }
+
+    .live-badge {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      background: rgba(15, 16, 21, 0.72);
+      backdrop-filter: blur(6px);
+      padding: 0.3rem 0.65rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 8px #22c55e;
     }
 
     #countdown {
@@ -70,10 +129,10 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 5rem;
-      font-weight: 800;
+      font-size: 5.5rem;
+      font-weight: 900;
       color: #fff;
-      text-shadow: 0 4px 20px rgba(0,0,0,0.6);
+      text-shadow: 0 6px 28px rgba(0, 0, 0, 0.75);
       pointer-events: none;
     }
 
@@ -83,218 +142,562 @@
       background: #fff;
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.25s ease-out;
+      transition: opacity 0.22s ease-out;
     }
 
-    .controls {
+    .control-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 0.65rem;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+
+    .field label {
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    select, input[type="text"], button {
+      padding: 0.6rem 0.85rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 0.9rem;
+      font-weight: 600;
+      outline: none;
+    }
+
+    select:focus, input[type="text"]:focus {
+      border-color: var(--accent);
+    }
+
+    button {
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.15s ease, opacity 0.15s ease;
+    }
+
+    button:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      font-size: 1rem;
+      padding: 0.75rem 1.2rem;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: #2c3040;
+    }
+
+    .action-row {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.75rem;
-      justify-content: center;
-      width: 100%;
+      gap: 0.65rem;
     }
 
-    select, button {
-      padding: 0.65rem 1.1rem;
-      border-radius: 8px;
-      border: none;
-      font-size: 0.95rem;
-      font-weight: 600;
+    .action-row .btn-primary {
+      flex: 1 1 180px;
+    }
+
+    .swatches {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .swatch {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      padding: 0;
       cursor: pointer;
     }
 
-    select { background: #2b2b34; color: var(--text); }
+    .swatch.active {
+      border-color: var(--accent);
+      transform: scale(1.12);
+    }
 
-    .btn-primary { background: var(--accent); color: #fff; }
-    .btn-primary:hover { filter: brightness(1.1); }
-    .btn-secondary { background: #2b2b34; color: var(--text); }
-    .btn-secondary:hover { background: #363642; }
-    button:disabled { opacity: 0.45; cursor: not-allowed; }
-
-    .output-box {
-      background: var(--card);
-      padding: 1.25rem;
-      border-radius: 16px;
+    .sticker-bar {
       display: flex;
-      flex-direction: column;
+      flex-wrap: wrap;
+      gap: 0.4rem;
       align-items: center;
-      gap: 1rem;
-      flex: 0 1 320px;
+    }
+
+    .sticker-btn {
+      padding: 0.4rem 0.65rem;
+      font-size: 1.15rem;
+      border-radius: 8px;
+    }
+
+    .sticker-btn.active {
+      border-color: var(--accent);
+      background: rgba(255, 77, 109, 0.18);
+    }
+
+    .canvas-stage {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #0b0c10;
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      padding: 1rem;
+      min-height: 320px;
     }
 
     canvas {
       max-width: 100%;
+      max-height: 620px;
       height: auto;
-      border-radius: 8px;
-      background: #141418;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+      border-radius: 6px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+      cursor: crosshair;
     }
 
-    .hint { color: var(--muted); font-size: 0.85rem; text-align: center; }
+    .status {
+      color: var(--muted);
+      font-size: 0.85rem;
+      text-align: center;
+    }
   </style>
 </head>
 <body>
-  <h1>Web Photobooth</h1>
+  <header>
+    <h1>Studio Photobooth</h1>
+    <p>All photos are processed locally in your browser—nothing is uploaded.</p>
+  </header>
 
-  <div class="workspace">
-    <!-- Left: Live Camera & Controls -->
-    <div class="camera-box">
+  <main class="workspace">
+    <!-- Left Column: Camera & Booth Settings -->
+    <section class="card">
       <div class="video-wrapper">
-        <video id="video" autoplay playsinline></video>
+        <video id="video" class="mirrored" autoplay playsinline></video>
+        <div class="live-badge"><span class="live-dot"></span> LIVE</div>
         <div id="countdown"></div>
         <div id="flash"></div>
       </div>
 
-      <div class="controls">
-        <select id="filterSelect" aria-label="Camera Filter">
-          <option value="none">Normal</option>
-          <option value="grayscale(100%) contrast(115%)">B&W Classic</option>
-          <option value="sepia(80%) contrast(105%)">Vintage Sepia</option>
-          <option value="contrast(125%) saturate(135%)">Vibrant Pop</option>
-          <option value="hue-rotate(180deg) saturate(140%)">Cyber Invert</option>
-        </select>
+      <div class="control-grid">
+        <div class="field">
+          <label for="layoutSelect">Layout</label>
+          <select id="layoutSelect">
+            <option value="strip3">3-Photo Strip</option>
+            <option value="single">Single Polaroid</option>
+            <option value="grid4">4-Photo Grid (2×2)</option>
+          </select>
+        </div>
 
-        <button id="singleBtn" class="btn-secondary">Single Shot</button>
-        <button id="stripBtn" class="btn-primary">3-Photo Strip</button>
+        <div class="field">
+          <label for="filterSelect">Filter</label>
+          <select id="filterSelect">
+            <option value="none">Normal</option>
+            <option value="grayscale(100%) contrast(118%)">B&W Noir</option>
+            <option value="sepia(75%) contrast(108%) brightness(102%)">90s Film</option>
+            <option value="contrast(122%) saturate(135%)">Vibrant Pop</option>
+            <option value="brightness(108%) contrast(92%) saturate(85%) sepia(18%)">Soft Pastel</option>
+            <option value="hue-rotate(180deg) saturate(140%)">Cyber Invert</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="timerSelect">Timer</label>
+          <select id="timerSelect">
+            <option value="3">3 Seconds</option>
+            <option value="5">5 Seconds</option>
+            <option value="0">Instant</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="cameraSelect">Camera</label>
+          <select id="cameraSelect">
+            <option value="">Default Camera</option>
+          </select>
+        </div>
       </div>
-      <p class="hint" id="status">Allow camera access to start.</p>
-    </div>
 
-    <!-- Right: Photo Strip Preview & Download -->
-    <div class="output-box">
-      <canvas id="canvas" width="400" height="300"></canvas>
-      <div class="controls">
+      <div class="control-grid">
+        <div class="field">
+          <label for="captionInput">Strip Caption</label>
+          <input id="captionInput" type="text" maxlength="32" value="PHOTOBOOTH" placeholder="Enter event or caption..." />
+        </div>
+
+        <div class="field">
+          <label>Frame Color</label>
+          <div class="swatches" id="swatchList">
+            <button type="button" class="swatch active" data-bg="#ffffff" data-fg="#18181b" style="background:#ffffff" title="Classic White"></button>
+            <button type="button" class="swatch" data-bg="#141418" data-fg="#f4f4f5" style="background:#141418" title="Matte Black"></button>
+            <button type="button" class="swatch" data-bg="#ffe4ec" data-fg="#831843" style="background:#ffe4ec" title="Blush Pink"></button>
+            <button type="button" class="swatch" data-bg="#fef3c7" data-fg="#78350f" style="background:#fef3c7" title="Warm Cream"></button>
+            <button type="button" class="swatch" data-bg="#e0f2fe" data-fg="#0c4a6e" style="background:#e0f2fe" title="Sky Blue"></button>
+            <button type="button" class="swatch" data-bg="#dcfce7" data-fg="#14532d" style="background:#dcfce7" title="Mint Green"></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="action-row">
+        <button id="captureBtn" class="btn-primary">Start Capture</button>
+        <button id="mirrorBtn" class="btn-secondary" title="Flip horizontal mirror">Mirror: ON</button>
+        <button id="dateBtn" class="btn-secondary" title="Toggle date stamp">Date: ON</button>
+      </div>
+
+      <p class="status" id="status">Requesting camera access...</p>
+    </section>
+
+    <!-- Right Column: Result, Stickers & Export -->
+    <section class="card">
+      <div class="field">
+        <label>Stickers (Select one, then click on your photo)</label>
+        <div class="sticker-bar" id="stickerBar">
+          <button type="button" class="sticker-btn" data-sticker="✨">✨</button>
+          <button type="button" class="sticker-btn" data-sticker="💖">💖</button>
+          <button type="button" class="sticker-btn" data-sticker="😎">😎</button>
+          <button type="button" class="sticker-btn" data-sticker="🔥">🔥</button>
+          <button type="button" class="sticker-btn" data-sticker="🌸">🌸</button>
+          <button type="button" class="sticker-btn" data-sticker="🎉">🎉</button>
+          <button type="button" class="sticker-btn" data-sticker="👑">👑</button>
+          <button type="button" id="undoStickerBtn" class="btn-secondary" disabled>Undo</button>
+        </div>
+      </div>
+
+      <div class="canvas-stage">
+        <canvas id="canvas" width="420" height="520"></canvas>
+      </div>
+
+      <div class="action-row">
         <button id="downloadBtn" class="btn-primary" disabled>Download PNG</button>
+        <button id="shareBtn" class="btn-secondary" disabled>Share</button>
         <button id="clearBtn" class="btn-secondary" disabled>Clear</button>
       </div>
-    </div>
-  </div>
+    </section>
+  </main>
 
   <script>
     const video = document.getElementById('video');
     const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d');
+
+    const layoutSelect = document.getElementById('layoutSelect');
     const filterSelect = document.getElementById('filterSelect');
-    const singleBtn = document.getElementById('singleBtn');
-    const stripBtn = document.getElementById('stripBtn');
+    const timerSelect = document.getElementById('timerSelect');
+    const cameraSelect = document.getElementById('cameraSelect');
+    const captionInput = document.getElementById('captionInput');
+
+    const captureBtn = document.getElementById('captureBtn');
+    const mirrorBtn = document.getElementById('mirrorBtn');
+    const dateBtn = document.getElementById('dateBtn');
     const downloadBtn = document.getElementById('downloadBtn');
+    const shareBtn = document.getElementById('shareBtn');
     const clearBtn = document.getElementById('clearBtn');
+    const undoStickerBtn = document.getElementById('undoStickerBtn');
+
     const countdownEl = document.getElementById('countdown');
     const flashEl = document.getElementById('flash');
     const statusEl = document.getElementById('status');
 
-    // 1. Initialize Webcam
-    async function initCamera() {
+    let currentStream = null;
+    let isMirrored = true;
+    let showDate = true;
+    let frameBg = '#ffffff';
+    let frameFg = '#18181b';
+    let capturedFrames = [];
+    let activeLayout = 'strip3';
+    let selectedSticker = '';
+    let placedStickers = [];
+
+    // Synthesized camera shutter click (no external audio file needed)
+    function playShutterSound() {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { width: { ideal: 1280 }, height: { ideal: 960 }, facingMode: 'user' },
-          audio: false
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(900, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(140, audioCtx.currentTime + 0.08);
+        gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.09);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.09);
+      } catch (_) {}
+    }
+
+    async function loadCameras() {
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const videoDevices = devices.filter(d => d.kind === 'videoinput');
+        cameraSelect.innerHTML = '';
+        videoDevices.forEach((device, idx) => {
+          const opt = document.createElement('option');
+          opt.value = device.deviceId;
+          opt.textContent = device.label || `Camera ${idx + 1}`;
+          cameraSelect.appendChild(opt);
         });
-        video.srcObject = stream;
-        statusEl.textContent = 'Camera ready! Pick a filter and snap a photo.';
+      } catch (_) {}
+    }
+
+    async function startCamera(deviceId = '') {
+      if (currentStream) {
+        currentStream.getTracks().forEach(track => track.stop());
+      }
+      try {
+        const constraints = {
+          video: deviceId
+            ? { deviceId: { exact: deviceId }, width: { ideal: 1280 }, height: { ideal: 960 } }
+            : { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } },
+          audio: false
+        };
+        currentStream = await navigator.mediaDevices.getUserMedia(constraints);
+        video.srcObject = currentStream;
+        await loadCameras();
+        if (deviceId) cameraSelect.value = deviceId;
+        statusEl.textContent = 'Ready! Choose a layout and click Start Capture.';
+        captureBtn.disabled = false;
       } catch (err) {
-        statusEl.textContent = 'Camera error: ' + err.message;
-        singleBtn.disabled = true;
-        stripBtn.disabled = true;
+        statusEl.textContent = 'Camera unavailable: ' + err.message;
+        captureBtn.disabled = true;
       }
     }
 
-    // 2. Live Filter Preview
+    cameraSelect.addEventListener('change', () => startCamera(cameraSelect.value));
+
     filterSelect.addEventListener('change', () => {
       video.style.filter = filterSelect.value;
     });
 
-    // 3. Helper: Countdown & Flash
-    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    mirrorBtn.addEventListener('click', () => {
+      isMirrored = !isMirrored;
+      video.classList.toggle('mirrored', isMirrored);
+      mirrorBtn.textContent = `Mirror: ${isMirrored ? 'ON' : 'OFF'}`;
+    });
 
-    async function runCountdown(seconds = 3) {
+    dateBtn.addEventListener('click', () => {
+      showDate = !showDate;
+      dateBtn.textContent = `Date: ${showDate ? 'ON' : 'OFF'}`;
+      if (capturedFrames.length) renderComposition();
+    });
+
+    captionInput.addEventListener('input', () => {
+      if (capturedFrames.length) renderComposition();
+    });
+
+    document.querySelectorAll('.swatch').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.swatch').forEach(s => s.classList.remove('active'));
+        btn.classList.add('active');
+        frameBg = btn.dataset.bg;
+        frameFg = btn.dataset.fg;
+        if (capturedFrames.length) renderComposition();
+      });
+    });
+
+    document.querySelectorAll('.sticker-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const sticker = btn.dataset.sticker;
+        if (selectedSticker === sticker) {
+          selectedSticker = '';
+          btn.classList.remove('active');
+        } else {
+          document.querySelectorAll('.sticker-btn').forEach(b => b.classList.remove('active'));
+          selectedSticker = sticker;
+          btn.classList.add('active');
+        }
+      });
+    });
+
+    canvas.addEventListener('click', (e) => {
+      if (!capturedFrames.length || !selectedSticker) return;
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      const x = (e.clientX - rect.left) * scaleX;
+      const y = (e.clientY - rect.top) * scaleY;
+      placedStickers.push({ emoji: selectedSticker, x, y });
+      undoStickerBtn.disabled = false;
+      renderComposition();
+    });
+
+    undoStickerBtn.addEventListener('click', () => {
+      placedStickers.pop();
+      undoStickerBtn.disabled = placedStickers.length === 0;
+      renderComposition();
+    });
+
+    const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+    async function runCountdown(seconds) {
       for (let i = seconds; i > 0; i--) {
         countdownEl.textContent = i;
-        await sleep(900);
+        await sleep(850);
       }
       countdownEl.textContent = '';
-      flashEl.style.opacity = '0.9';
-      setTimeout(() => (flashEl.style.opacity = '0'), 150);
+      playShutterSound();
+      flashEl.style.opacity = '0.92';
+      setTimeout(() => (flashEl.style.opacity = '0'), 160);
     }
 
-    // 4. Draw Mirrored + Filtered Frame to Offscreen Canvas
-    function grabFrame(width, height) {
+    function grabFrame(w = 640, h = 480) {
       const off = document.createElement('canvas');
-      off.width = width;
-      off.height = height;
+      off.width = w;
+      off.height = h;
       const oCtx = off.getContext('2d');
 
+      // Crop video cleanly to 4:3 aspect ratio so mobile portrait cameras don't stretch
+      const vw = video.videoWidth || w;
+      const vh = video.videoHeight || h;
+      const targetRatio = w / h;
+      const videoRatio = vw / vh;
+
+      let sx = 0, sy = 0, sw = vw, sh = vh;
+      if (videoRatio > targetRatio) {
+        sw = vh * targetRatio;
+        sx = (vw - sw) / 2;
+      } else {
+        sh = vw / targetRatio;
+        sy = (vh - sh) / 2;
+      }
+
       oCtx.filter = filterSelect.value;
-      oCtx.translate(width, 0);
-      oCtx.scale(-1, 1); // Match mirrored preview
-      oCtx.drawImage(video, 0, 0, width, height);
+      if (isMirrored) {
+        oCtx.translate(w, 0);
+        oCtx.scale(-1, 1);
+      }
+      oCtx.drawImage(video, sx, sy, sw, sh, 0, 0, w, h);
       return off;
     }
 
-    function setControlsDisabled(disabled) {
-      singleBtn.disabled = disabled;
-      stripBtn.disabled = disabled;
-      filterSelect.disabled = disabled;
-    }
+    function renderComposition() {
+      if (!capturedFrames.length) return;
 
-    // 5. Capture Single Photo
-    singleBtn.addEventListener('click', async () => {
-      setControlsDisabled(true);
-      await runCountdown(3);
+      const pad = 24;
+      const gap = 16;
+      const footerH = 58;
 
-      const w = 640, h = 480, pad = 24;
-      canvas.width = w + pad * 2;
-      canvas.height = h + pad * 2 + 40;
-
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      const frame = grabFrame(w, h);
-      ctx.drawImage(frame, pad, pad);
-
-      // Footer caption
-      ctx.fillStyle = '#222';
-      ctx.font = '600 16px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(new Date().toLocaleDateString(), canvas.width / 2, canvas.height - 16);
-
-      downloadBtn.disabled = false;
-      clearBtn.disabled = false;
-      setControlsDisabled(false);
-    });
-
-    // 6. Capture 3-Photo Strip
-    stripBtn.addEventListener('click', async () => {
-      setControlsDisabled(true);
-      const count = 3;
-      const w = 480, h = 360, pad = 20, gap = 16;
-
-      canvas.width = w + pad * 2;
-      canvas.height = pad * 2 + count * h + (count - 1) * gap + 48;
-
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      for (let i = 0; i < count; i++) {
-        statusEl.textContent = `Taking photo ${i + 1} of ${count}...`;
-        await runCountdown(3);
-        const frame = grabFrame(w, h);
-        const y = pad + i * (h + gap);
-        ctx.drawImage(frame, pad, y);
+      if (activeLayout === 'single') {
+        const w = 640, h = 480;
+        canvas.width = w + pad * 2;
+        canvas.height = h + pad * 2 + footerH;
+        ctx.fillStyle = frameBg;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(capturedFrames[0], pad, pad, w, h);
+      } else if (activeLayout === 'strip3') {
+        const w = 480, h = 360;
+        canvas.width = w + pad * 2;
+        canvas.height = pad * 2 + 3 * h + 2 * gap + footerH;
+        ctx.fillStyle = frameBg;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        capturedFrames.forEach((frame, i) => {
+          ctx.drawImage(frame, pad, pad + i * (h + gap), w, h);
+        });
+      } else if (activeLayout === 'grid4') {
+        const w = 420, h = 315;
+        canvas.width = pad * 2 + w * 2 + gap;
+        canvas.height = pad * 2 + h * 2 + gap + footerH;
+        ctx.fillStyle = frameBg;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        capturedFrames.forEach((frame, i) => {
+          const col = i % 2;
+          const row = Math.floor(i / 2);
+          ctx.drawImage(frame, pad + col * (w + gap), pad + row * (h + gap), w, h);
+        });
       }
 
-      ctx.fillStyle = '#222';
-      ctx.font = '700 18px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('PHOTOBOOTH • ' + new Date().toLocaleDateString(), canvas.width / 2, canvas.height - 20);
+      // Draw caption & optional date
+      const title = captionInput.value.trim() || 'PHOTOBOOTH';
+      const dateStr = new Date().toLocaleDateString(undefined, {
+        year: 'numeric', month: 'short', day: 'numeric'
+      });
 
-      statusEl.textContent = 'Strip complete! Download or take another.';
+      ctx.fillStyle = frameFg;
+      ctx.textAlign = 'center';
+      ctx.font = '800 20px system-ui, sans-serif';
+      ctx.fillText(title, canvas.width / 2, canvas.height - (showDate ? 34 : 24));
+
+      if (showDate) {
+        ctx.globalAlpha = 0.72;
+        ctx.font = '600 13px system-ui, sans-serif';
+        ctx.fillText(dateStr, canvas.width / 2, canvas.height - 14);
+        ctx.globalAlpha = 1;
+      }
+
+      // Draw placed stickers
+      ctx.font = '46px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      placedStickers.forEach(s => {
+        ctx.fillText(s.emoji, s.x, s.y);
+      });
+      ctx.textBaseline = 'alphabetic';
+    }
+
+    function drawPlaceholder() {
+      canvas.width = 420;
+      canvas.height = 340;
+      ctx.fillStyle = '#13151c';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#7d8499';
+      ctx.font = '600 16px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Your photo strip will appear here', canvas.width / 2, canvas.height / 2);
+    }
+
+    captureBtn.addEventListener('click', async () => {
+      captureBtn.disabled = true;
+      layoutSelect.disabled = true;
+      cameraSelect.disabled = true;
+
+      activeLayout = layoutSelect.value;
+      const totalShots = activeLayout === 'single' ? 1 : activeLayout === 'strip3' ? 3 : 4;
+      const timerSec = parseInt(timerSelect.value, 10);
+
+      capturedFrames = [];
+      placedStickers = [];
+      undoStickerBtn.disabled = true;
+
+      for (let i = 0; i < totalShots; i++) {
+        statusEl.textContent = totalShots > 1
+          ? `Pose ${i + 1} of ${totalShots}...`
+          : 'Get ready...';
+        await runCountdown(timerSec);
+        capturedFrames.push(grabFrame());
+      }
+
+      renderComposition();
+      statusEl.textContent = 'Done! Customize colors, click to add stickers, or download.';
       downloadBtn.disabled = false;
+      shareBtn.disabled = !navigator.share;
       clearBtn.disabled = false;
-      setControlsDisabled(false);
+      captureBtn.disabled = false;
+      layoutSelect.disabled = false;
+      cameraSelect.disabled = false;
     });
 
-    // 7. Download & Clear
     downloadBtn.addEventListener('click', () => {
       const link = document.createElement('a');
       link.download = `photobooth-${Date.now()}.png`;
@@ -302,13 +705,29 @@
       link.click();
     });
 
-    clearBtn.addEventListener('click', () => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      downloadBtn.disabled = true;
-      clearBtn.disabled = true;
+    shareBtn.addEventListener('click', async () => {
+      canvas.toBlob(async (blob) => {
+        if (!blob) return;
+        const file = new File([blob], 'photobooth.png', { type: 'image/png' });
+        try {
+          await navigator.share({ files: [file], title: 'My Photobooth Strip' });
+        } catch (_) {}
+      }, 'image/png');
     });
 
-    initCamera();
+    clearBtn.addEventListener('click', () => {
+      capturedFrames = [];
+      placedStickers = [];
+      undoStickerBtn.disabled = true;
+      downloadBtn.disabled = true;
+      shareBtn.disabled = true;
+      clearBtn.disabled = true;
+      drawPlaceholder();
+      statusEl.textContent = 'Cleared. Ready for another session!';
+    });
+
+    drawPlaceholder();
+    startCamera();
   </script>
 </body>
 </html>
